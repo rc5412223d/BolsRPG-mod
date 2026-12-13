@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.MobCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,7 +31,7 @@ public final class BolsRpg implements ModInitializer {
                 RpgEquipment.applyPlayerAttributes(newPlayer));
 
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
-            if (!(entity instanceof Monster)) return;
+            if (entity.getType().getCategory() != MobCategory.MONSTER) return;
             if (!(damageSource.getEntity() instanceof ServerPlayer player)) return;
 
             RpgPlayerData data = PlayerDataStore.get(player.getUUID());

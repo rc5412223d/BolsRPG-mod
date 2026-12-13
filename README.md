@@ -5,7 +5,7 @@
 ## 目前已實作
 
 - 角色資料：職業、等級、經驗、力量、敏捷、智力、體力、金幣；讀取玩家 JSON 時會檢查並修復超出範圍的欄位。
-- 成長：玩家擊敗敵對怪物可獲得 RPG 經驗；升級獲得屬性點。
+- 成長：玩家擊敗敵對分類生物可獲得 RPG 經驗（包含不繼承 Monster 類別的敵對生物）；升級獲得屬性點。
 - 經濟：金幣餘額、玩家轉帳、管理員發放。
 - 新手委託：累積 RPG 經驗後領取金幣與經驗。
 - 飾品：古代遺物、海潮護符、星光戒指。沿用原版物品 ID，透過 `minecraft:item_model` 顯示資源包外觀，伺服器以 `custom_data` 識別。
@@ -61,4 +61,4 @@ gradle build --no-daemon
 成功後會輸出：
 - 模組 JAR：`build/libs/`
 - 資源包 ZIP：`build/distributions/BolsRPG-resource-pack-26.4.zip`
-- CI 會驗證資源包 JSON、PNG CRC、模型／貼圖引用與 ZIP 完整性。
+- CI 會執行角色資料／升級單元測試，並驗證資源包 JSON、PNG CRC、模型／貼圖引用與 ZIP 完整性。
