@@ -5,7 +5,7 @@
   "name": "Bols RPG",
   "description": "繁體中文 Minecraft Fabric RPG 伺服器模組",
   "authors": ["Bols RPG Team"],
-  "environment": "*",
+  "environment": "server",
   "entrypoints": { "main": ["tw.bols.rpg.BolsRpg"] },
   "depends": {
     "fabricloader": ">=0.20.1",
