@@ -128,8 +128,9 @@ public final class RpgCommands {
                 tell(source, "§e這件飾品已經裝備。");
                 return 0;
             }
-            if (!previous.isEmpty()) {
-                giveAccessoryBack(player, previous);
+            if (!previous.isEmpty() && !player.getInventory().add(RpgEquipment.createStack(previous))) {
+                tell(source, "§c背包已滿，請先空出一格再更換飾品。");
+                return 0;
             }
 
             RpgEquipment.setEquippedId(data, slot, definition.id());
@@ -153,21 +154,17 @@ public final class RpgCommands {
                 tell(source, "§e這個裝備欄目前是空的。");
                 return 0;
             }
+            if (!player.getInventory().add(RpgEquipment.createStack(equippedId))) {
+                tell(source, "§c背包已滿，請先空出一格再卸下飾品。");
+                return 0;
+            }
             RpgEquipment.setEquippedId(data, slot, "");
-            giveAccessoryBack(player, equippedId);
             PlayerDataStore.save();
             tell(source, "§a已卸下飾品。");
             return 1;
         } catch (Exception e) {
             tell(source, "§c此指令只能由玩家使用。");
             return 0;
-        }
-    }
-
-    private static void giveAccessoryBack(ServerPlayer player, String id) {
-        ItemStack stack = RpgEquipment.createStack(id);
-        if (!player.getInventory().add(stack)) {
-            player.drop(stack, false);
         }
     }
 
@@ -179,7 +176,8 @@ public final class RpgCommands {
         }
         ItemStack stack = RpgEquipment.createStack(id);
         if (!target.getInventory().add(stack)) {
-            target.drop(stack, false);
+            tell(source, "§c目標玩家背包已滿，無法發放飾品。");
+            return 0;
         }
         RpgPlayerData data = PlayerDataStore.get(target.getUUID());
         data.playerName = target.getName().getString();
