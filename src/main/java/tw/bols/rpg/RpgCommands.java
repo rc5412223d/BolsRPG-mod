@@ -214,7 +214,7 @@ public final class RpgCommands {
         tell(source, "§6角色屬性（含飾品加成）");
         tell(source, "§f力量：§e" + d.strength + " §7(+" + bonus.strength() + ") §f敏捷：§e" + d.agility + " §7(+" + bonus.agility() + ")");
         tell(source, "§f智力：§e" + d.intelligence + " §7(+" + bonus.intelligence() + ") §f體力：§e" + d.vitality + " §7(+" + bonus.vitality() + ")");
-        tell(source, "§7括號內是已裝備飾品提供的加成。"
+        tell(source, "§7括號內是已裝備飾品提供的加成。");
         return 1;
     }
 
