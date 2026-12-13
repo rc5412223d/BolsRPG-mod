@@ -18,6 +18,9 @@ public final class RpgPlayerData {
     public long monsterKills = 0;
     public boolean starterQuestClaimed = false;
     public long lastSkillUse = 0;
+    public String equippedRelic = "";
+    public String equippedTalisman = "";
+    public String equippedRing = "";
 
     public RpgPlayerData() {}
     public RpgPlayerData(UUID uuid) { this.uuid = uuid; }
