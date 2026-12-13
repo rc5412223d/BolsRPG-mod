@@ -15,6 +15,7 @@ public final class RpgPlayerData {
     public int vitality = 1;
     public long gold = 0;
     public long lifetimeExperience = 0;
+    public long monsterKills = 0;
     public boolean starterQuestClaimed = false;
     public long lastSkillUse = 0;
 
@@ -23,15 +24,22 @@ public final class RpgPlayerData {
 
     public long experienceToNextLevel() { return 100L * level * level; }
 
-    public void addExperience(long amount) {
-        if (amount <= 0) return;
-        lifetimeExperience = Math.min(Long.MAX_VALUE - amount, lifetimeExperience) + amount;
-        experience = Math.min(Long.MAX_VALUE - amount, experience) + amount;
+    public int addExperience(long amount) {
+        if (amount <= 0) return 0;
+        lifetimeExperience = saturatedAdd(lifetimeExperience, amount);
+        experience = saturatedAdd(experience, amount);
+        int gainedLevels = 0;
         while (level < 100 && experience >= experienceToNextLevel()) {
             experience -= experienceToNextLevel();
             level++;
             unspentPoints += 5;
+            gainedLevels++;
         }
+        return gainedLevels;
+    }
+
+    private static long saturatedAdd(long current, long amount) {
+        return current > Long.MAX_VALUE - amount ? Long.MAX_VALUE : current + amount;
     }
 
     public String classDisplayName() {
