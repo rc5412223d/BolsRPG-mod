@@ -78,6 +78,7 @@ public final class RpgCommands {
         tell(source, "§f職業：§e" + d.classDisplayName() + " §f等級：§a" + d.level);
         tell(source, "§f經驗：§b" + d.experience + "§7/§b" + d.experienceToNextLevel());
         tell(source, "§f金幣：§6" + d.gold + " §f可用屬性點：§a" + d.unspentPoints);
+        tell(source, "§f擊敗怪物：§a" + d.monsterKills + " §7（僅統計由玩家擊敗的敵對怪物）");
         return 1;
     }
 
