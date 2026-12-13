@@ -135,6 +135,7 @@ public final class RpgCommands {
 
             RpgEquipment.setEquippedId(data, slot, definition.id());
             held.shrink(1);
+            RpgEquipment.applyPlayerAttributes(player);
             PlayerDataStore.save();
             tell(source, "§a已裝備 §e" + definition.displayName() + "§a。使用 /rpg stats 查看加成。");
             return 1;
@@ -159,6 +160,7 @@ public final class RpgCommands {
                 return 0;
             }
             RpgEquipment.setEquippedId(data, slot, "");
+            RpgEquipment.applyPlayerAttributes(player);
             PlayerDataStore.save();
             tell(source, "§a已卸下飾品。");
             return 1;
@@ -244,6 +246,11 @@ public final class RpgCommands {
             default -> { tell(source, "§c未知屬性。"); return 0; }
         }
         d.unspentPoints -= points;
+        try {
+            RpgEquipment.applyPlayerAttributes(source.getPlayerOrException());
+        } catch (Exception ignored) {
+            // Player-only commands are already checked by playerData().
+        }
         PlayerDataStore.save();
         tell(source, "§a屬性分配完成，剩餘點數：" + d.unspentPoints);
         return 1;
