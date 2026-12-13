@@ -25,19 +25,69 @@ public final class RpgPlayerData {
     public RpgPlayerData() {}
     public RpgPlayerData(UUID uuid) { this.uuid = uuid; }
 
-    public long experienceToNextLevel() { return 100L * level * level; }
+    /**
+     * Repairs data loaded from older or manually edited JSON files.
+     * The level cap and the maximum number of earned stat points are enforced here.
+     */
+    public void normalize(UUID expectedUuid) {
+        uuid = expectedUuid;
+        playerName = playerName == null ? "" : playerName.strip();
+        if (playerName.length() > 16) playerName = playerName.substring(0, 16);
+
+        if (!"none".equals(playerClass)
+                && !"warrior".equals(playerClass)
+                && !"mage".equals(playerClass)
+                && !"archer".equals(playerClass)
+                && !"assassin".equals(playerClass)) {
+            playerClass = "none";
+        }
+
+        level = Math.max(1, Math.min(100, level));
+        experience = Math.max(0L, experience);
+        unspentPoints = Math.max(0, Math.min(495, unspentPoints));
+        strength = Math.max(1, Math.min(496, strength));
+        agility = Math.max(1, Math.min(496, agility));
+        intelligence = Math.max(1, Math.min(496, intelligence));
+        vitality = Math.max(1, Math.min(496, vitality));
+        gold = Math.max(0L, gold);
+        lifetimeExperience = Math.max(0L, lifetimeExperience);
+        monsterKills = Math.max(0L, monsterKills);
+        lastSkillUse = Math.max(0L, lastSkillUse);
+
+        equippedRelic = "relic".equals(equippedRelic) ? equippedRelic : "";
+        equippedTalisman = "talisman".equals(equippedTalisman) ? equippedTalisman : "";
+        equippedRing = "ring".equals(equippedRing) ? equippedRing : "";
+
+        // Bring any valid stored overflow forward to the correct level.
+        while (level < 100 && experience >= experienceToNextLevel()) {
+            experience -= experienceToNextLevel();
+            level++;
+            unspentPoints = Math.min(495, unspentPoints + 5);
+        }
+        if (level >= 100) experience = 0L;
+    }
+
+    public long experienceToNextLevel() {
+        return 100L * level * level;
+    }
 
     public int addExperience(long amount) {
         if (amount <= 0) return 0;
         lifetimeExperience = saturatedAdd(lifetimeExperience, amount);
+        if (level >= 100) {
+            experience = 0L;
+            return 0;
+        }
+
         experience = saturatedAdd(experience, amount);
         int gainedLevels = 0;
         while (level < 100 && experience >= experienceToNextLevel()) {
             experience -= experienceToNextLevel();
             level++;
-            unspentPoints += 5;
+            unspentPoints = Math.min(495, unspentPoints + 5);
             gainedLevels++;
         }
+        if (level >= 100) experience = 0L;
         return gainedLevels;
     }
 

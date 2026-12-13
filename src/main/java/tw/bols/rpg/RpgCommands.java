@@ -110,64 +110,71 @@ public final class RpgCommands {
     private static int equipAccessory(CommandSourceStack source, String slot) {
         RpgPlayerData data = playerData(source);
         if (data == null) return 0;
+
+        ServerPlayer player;
         try {
-            ServerPlayer player = source.getPlayerOrException();
-            ItemStack held = player.getMainHandItem();
-            RpgEquipment.Definition definition = RpgEquipment.identify(held);
-            if (definition == null) {
-                tell(source, "§c請先把 BolsRPG 飾品拿在主手。");
-                return 0;
-            }
-            if (!definition.slot().equals(slot)) {
-                tell(source, "§c這件飾品不適用於此裝備欄。");
-                return 0;
-            }
-
-            String previous = RpgEquipment.getEquippedId(data, slot);
-            if (definition.id().equals(previous)) {
-                tell(source, "§e這件飾品已經裝備。");
-                return 0;
-            }
-            if (!previous.isEmpty() && !player.getInventory().add(RpgEquipment.createStack(previous))) {
-                tell(source, "§c背包已滿，請先空出一格再更換飾品。");
-                return 0;
-            }
-
-            RpgEquipment.setEquippedId(data, slot, definition.id());
-            held.shrink(1);
-            RpgEquipment.applyPlayerAttributes(player);
-            PlayerDataStore.save();
-            tell(source, "§a已裝備 §e" + definition.displayName() + "§a。使用 /rpg stats 查看加成。");
-            return 1;
+            player = source.getPlayerOrException();
         } catch (Exception e) {
             tell(source, "§c此指令只能由玩家使用。");
             return 0;
         }
+
+        ItemStack held = player.getMainHandItem();
+        RpgEquipment.Definition definition = RpgEquipment.identify(held);
+        if (definition == null) {
+            tell(source, "§c請先把 BolsRPG 飾品拿在主手。");
+            return 0;
+        }
+        if (!definition.slot().equals(slot)) {
+            tell(source, "§c這件飾品不適用於此裝備欄。");
+            return 0;
+        }
+
+        String previous = RpgEquipment.getEquippedId(data, slot);
+        if (definition.id().equals(previous)) {
+            tell(source, "§e這件飾品已經裝備。");
+            return 0;
+        }
+        if (!previous.isEmpty() && !player.getInventory().add(RpgEquipment.createStack(previous))) {
+            tell(source, "§c背包已滿，請先空出一格再更換飾品。");
+            return 0;
+        }
+
+        RpgEquipment.setEquippedId(data, slot, definition.id());
+        held.shrink(1);
+        PlayerDataStore.save();
+        RpgEquipment.applyPlayerAttributes(player);
+        tell(source, "§a已裝備 §e" + definition.displayName() + "§a。使用 /rpg stats 查看加成。");
+        return 1;
     }
 
     private static int unequipAccessory(CommandSourceStack source, String slot) {
         RpgPlayerData data = playerData(source);
         if (data == null) return 0;
+
+        ServerPlayer player;
         try {
-            ServerPlayer player = source.getPlayerOrException();
-            String equippedId = RpgEquipment.getEquippedId(data, slot);
-            if (equippedId.isEmpty()) {
-                tell(source, "§e這個裝備欄目前是空的。");
-                return 0;
-            }
-            if (!player.getInventory().add(RpgEquipment.createStack(equippedId))) {
-                tell(source, "§c背包已滿，請先空出一格再卸下飾品。");
-                return 0;
-            }
-            RpgEquipment.setEquippedId(data, slot, "");
-            RpgEquipment.applyPlayerAttributes(player);
-            PlayerDataStore.save();
-            tell(source, "§a已卸下飾品。");
-            return 1;
+            player = source.getPlayerOrException();
         } catch (Exception e) {
             tell(source, "§c此指令只能由玩家使用。");
             return 0;
         }
+
+        String equippedId = RpgEquipment.getEquippedId(data, slot);
+        if (equippedId.isEmpty()) {
+            tell(source, "§e這個裝備欄目前是空的。");
+            return 0;
+        }
+        if (!player.getInventory().add(RpgEquipment.createStack(equippedId))) {
+            tell(source, "§c背包已滿，請先空出一格再卸下飾品。");
+            return 0;
+        }
+
+        RpgEquipment.setEquippedId(data, slot, "");
+        PlayerDataStore.save();
+        RpgEquipment.applyPlayerAttributes(player);
+        tell(source, "§a已卸下飾品。");
+        return 1;
     }
 
     private static int adminGiveEquipment(CommandSourceStack source, ServerPlayer target, String id) {
@@ -201,7 +208,9 @@ public final class RpgCommands {
         if (d == null) return 0;
         tell(source, "§6§l角色資料 §r§7" + d.playerName);
         tell(source, "§f職業：§e" + d.classDisplayName() + " §f等級：§a" + d.level);
-        tell(source, "§f經驗：§b" + d.experience + "§7/§b" + d.experienceToNextLevel());
+        tell(source, d.level >= 100
+                ? "§f經驗：§6MAX"
+                : "§f經驗：§b" + d.experience + "§7/§b" + d.experienceToNextLevel());
         tell(source, "§f金幣：§6" + d.gold + " §f可用屬性點：§a" + d.unspentPoints);
         tell(source, "§f擊敗怪物：§a" + d.monsterKills + " §7（僅統計由玩家擊敗的敵對怪物）");
         return 1;
@@ -297,8 +306,12 @@ public final class RpgCommands {
             tell(source, "§c任務尚未完成或已領取。");
             return 0;
         }
+        if (d.gold > Long.MAX_VALUE - 50L) {
+            tell(source, "§c金幣已達上限，暫時無法領取獎勵。");
+            return 0;
+        }
         d.starterQuestClaimed = true;
-        d.gold += 50;
+        d.gold += 50L;
         d.addExperience(25);
         PlayerDataStore.save();
         tell(source, "§a任務獎勵：50 金幣、25 經驗！");
@@ -324,6 +337,7 @@ public final class RpgCommands {
             return 0;
         }
         RpgPlayerData to = PlayerDataStore.get(target.getUUID());
+        to.playerName = target.getName().getString();
         if (Long.MAX_VALUE - to.gold < amount) {
             tell(source, "§c對方金幣已達上限。");
             return 0;

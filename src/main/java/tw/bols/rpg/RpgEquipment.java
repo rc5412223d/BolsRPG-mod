@@ -66,7 +66,11 @@ public final class RpgEquipment {
         if (customData == null || customData.isEmpty()) return null;
         CompoundTag tag = customData.copyTag();
         if (!tag.contains(DATA_ID)) return null;
-        return get(tag.getString(DATA_ID).orElse(""));
+        Definition definition = get(tag.getString(DATA_ID).orElse(""));
+        if (definition == null || stack.getItem() != definition.baseItem()) return null;
+        Identifier model = stack.get(DataComponents.ITEM_MODEL);
+        if (model == null || !model.toString().equals(definition.modelId())) return null;
+        return definition;
     }
 
     public static String getEquippedId(RpgPlayerData data, String slot) {
@@ -103,6 +107,11 @@ public final class RpgEquipment {
             vitality += definition.vitality();
         }
         return new StatBonus(strength, agility, intelligence, vitality);
+    }
+
+    public static int effectiveIntelligence(RpgPlayerData data) {
+        if (data == null) return 1;
+        return Math.max(1, data.intelligence + getBonuses(data).intelligence());
     }
 
     /**

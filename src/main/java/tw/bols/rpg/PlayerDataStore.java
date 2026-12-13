@@ -25,7 +25,12 @@ public final class PlayerDataStore {
     private PlayerDataStore() {}
 
     public static RpgPlayerData get(UUID uuid) {
-        return PLAYERS.computeIfAbsent(uuid, RpgPlayerData::new);
+        if (uuid == null) throw new IllegalArgumentException("Player UUID cannot be null");
+        return PLAYERS.compute(uuid, (id, data) -> {
+            if (data == null) data = new RpgPlayerData(id);
+            data.normalize(id);
+            return data;
+        });
     }
 
     public static synchronized void load() {
@@ -36,11 +41,15 @@ public final class PlayerDataStore {
                 Map<String, RpgPlayerData> loaded = GSON.fromJson(reader, MAP_TYPE);
                 if (loaded != null) {
                     loaded.forEach((id, data) -> {
+                        if (id == null || data == null) {
+                            BolsRpg.LOGGER.warn("忽略空白或無效的 RPG 玩家資料項目。");
+                            return;
+                        }
                         try {
                             UUID uuid = UUID.fromString(id);
-                            if (data.uuid == null) data.uuid = uuid;
+                            data.normalize(uuid);
                             PLAYERS.put(uuid, data);
-                        } catch (IllegalArgumentException ignored) {
+                        } catch (IllegalArgumentException | NullPointerException ignored) {
                             BolsRpg.LOGGER.warn("忽略無效的玩家 UUID：{}", id);
                         }
                     });
@@ -54,7 +63,7 @@ public final class PlayerDataStore {
     public static synchronized void save() {
         try {
             Files.createDirectories(FILE.getParent());
-            Map<String, RpgPlayerData> output = new ConcurrentHashMap<>();
+            Map<String, RpgPlayerData> output = new java.util.HashMap<>();
             PLAYERS.forEach((uuid, data) -> output.put(uuid.toString(), data));
             Path temp = FILE.resolveSibling("players.json.tmp");
             try (Writer writer = Files.newBufferedWriter(temp)) {
