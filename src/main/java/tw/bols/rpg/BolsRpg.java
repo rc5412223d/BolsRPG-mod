@@ -23,6 +23,7 @@ public final class BolsRpg implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             RpgPlayerData data = PlayerDataStore.get(handler.player.getUUID());
             data.playerName = handler.player.getName().getString();
+            RpgEquipment.applyPlayerAttributes(handler.player);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (!(entity instanceof Monster)) return;
@@ -31,9 +32,10 @@ public final class BolsRpg implements ModInitializer {
             RpgPlayerData data = PlayerDataStore.get(player.getUUID());
             data.playerName = player.getName().getString();
             data.monsterKills++;
-            int gainedLevels = data.addExperience(12);
+            int awardedExperience = 12 + Math.min(6, data.intelligence / 20);
+            int gainedLevels = data.addExperience(awardedExperience);
             player.sendSystemMessage(Component.literal(
-                    "§b[RPG] §f擊敗怪物：§a+12 經驗"
+                    "§b[RPG] §f擊敗怪物：§a+" + awardedExperience + " 經驗"
                             + (gainedLevels > 0 ? " §6升級！目前等級 " + data.level : "")));
             PlayerDataStore.save();
         });
