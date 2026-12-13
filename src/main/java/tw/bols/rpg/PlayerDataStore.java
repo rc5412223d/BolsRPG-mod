@@ -21,6 +21,7 @@ public final class PlayerDataStore {
     private static final Map<UUID, RpgPlayerData> PLAYERS = new ConcurrentHashMap<>();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("bolsrpg").resolve("players.json");
+    private static boolean loadFailed = false;
 
     private PlayerDataStore() {}
 
@@ -56,11 +57,16 @@ public final class PlayerDataStore {
                 }
             }
         } catch (Exception e) {
-            BolsRpg.LOGGER.error("讀取 RPG 玩家資料失敗。", e);
+            loadFailed = true;
+            BolsRpg.LOGGER.error("讀取 RPG 玩家資料失敗；為避免覆寫原始資料，已暫停自動儲存。", e);
         }
     }
 
     public static synchronized void save() {
+        if (loadFailed) {
+            BolsRpg.LOGGER.error("因玩家資料載入失敗，已略過儲存以保留原始 players.json。");
+            return;
+        }
         try {
             Files.createDirectories(FILE.getParent());
             Map<String, RpgPlayerData> output = new java.util.HashMap<>();
