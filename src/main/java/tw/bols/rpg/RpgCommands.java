@@ -7,6 +7,7 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionLevel;
@@ -15,59 +16,183 @@ public final class RpgCommands {
     private RpgCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        var classCommand = Commands.literal("class")
+            .then(Commands.literal("warrior").executes(ctx -> chooseClass(ctx.getSource(), "warrior")))
+            .then(Commands.literal("mage").executes(ctx -> chooseClass(ctx.getSource(), "mage")))
+            .then(Commands.literal("archer").executes(ctx -> chooseClass(ctx.getSource(), "archer")))
+            .then(Commands.literal("assassin").executes(ctx -> chooseClass(ctx.getSource(), "assassin")));
+
+        var allocateCommand = Commands.literal("allocate")
+            .then(Commands.literal("strength").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                .executes(ctx -> allocate(ctx.getSource(), "strength", IntegerArgument.getInteger(ctx, "points")))))
+            .then(Commands.literal("agility").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                .executes(ctx -> allocate(ctx.getSource(), "agility", IntegerArgument.getInteger(ctx, "points")))))
+            .then(Commands.literal("intelligence").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                .executes(ctx -> allocate(ctx.getSource(), "intelligence", IntegerArgument.getInteger(ctx, "points")))))
+            .then(Commands.literal("vitality").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                .executes(ctx -> allocate(ctx.getSource(), "vitality", IntegerArgument.getInteger(ctx, "points")))));
+
+        var questCommand = Commands.literal("quest")
+            .executes(ctx -> quest(ctx.getSource()))
+            .then(Commands.literal("claim").executes(ctx -> claimQuest(ctx.getSource())));
+
+        var payCommand = Commands.literal("pay")
+            .then(Commands.argument("target", EntityArgument.player())
+                .then(Commands.argument("amount", IntegerArgument.integer(1, Integer.MAX_VALUE))
+                    .executes(ctx -> pay(ctx.getSource(),
+                        EntityArgument.getPlayer(ctx, "target"),
+                        IntegerArgument.getInteger(ctx, "amount")))));
+
+        var adminCommand = Commands.literal("admin")
+            .requires(Commands.hasPermission(new PermissionCheck.Require(
+                new Permission.HasCommandLevel(PermissionLevel.byId(2)))))
+            .then(Commands.literal("xp")
+                .then(Commands.argument("target", EntityArgument.player())
+                    .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
+                        .executes(ctx -> adminXp(ctx.getSource(),
+                            EntityArgument.getPlayer(ctx, "target"),
+                            IntegerArgument.getInteger(ctx, "amount"))))))
+            .then(Commands.literal("gold")
+                .then(Commands.argument("target", EntityArgument.player())
+                    .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
+                        .executes(ctx -> adminGold(ctx.getSource(),
+                            EntityArgument.getPlayer(ctx, "target"),
+                            IntegerArgument.getInteger(ctx, "amount"))))));
+
+        var adminItemTarget = Commands.argument("target", EntityArgument.player())
+            .then(Commands.literal("relic")
+                .executes(ctx -> adminGiveEquipment(ctx.getSource(), EntityArgument.getPlayer(ctx, "target"), "relic")))
+            .then(Commands.literal("talisman")
+                .executes(ctx -> adminGiveEquipment(ctx.getSource(), EntityArgument.getPlayer(ctx, "target"), "talisman")))
+            .then(Commands.literal("ring")
+                .executes(ctx -> adminGiveEquipment(ctx.getSource(), EntityArgument.getPlayer(ctx, "target"), "ring")));
+        adminCommand.then(Commands.literal("item").then(adminItemTarget));
+
         dispatcher.register(Commands.literal("rpg")
             .executes(ctx -> help(ctx.getSource()))
             .then(Commands.literal("profile").executes(ctx -> profile(ctx.getSource())))
             .then(Commands.literal("stats").executes(ctx -> stats(ctx.getSource())))
-            .then(Commands.literal("class")
-                .then(Commands.literal("warrior").executes(ctx -> chooseClass(ctx.getSource(), "warrior")))
-                .then(Commands.literal("mage").executes(ctx -> chooseClass(ctx.getSource(), "mage")))
-                .then(Commands.literal("archer").executes(ctx -> chooseClass(ctx.getSource(), "archer")))
-                .then(Commands.literal("assassin").executes(ctx -> chooseClass(ctx.getSource(), "assassin"))))
-            .then(Commands.literal("allocate")
-                .then(Commands.literal("strength").then(Commands.argument("points", IntegerArgument.integer(1, 100))
-                    .executes(ctx -> allocate(ctx.getSource(), "strength", IntegerArgument.getInteger(ctx, "points")))))
-                .then(Commands.literal("agility").then(Commands.argument("points", IntegerArgument.integer(1, 100))
-                    .executes(ctx -> allocate(ctx.getSource(), "agility", IntegerArgument.getInteger(ctx, "points")))))
-                .then(Commands.literal("intelligence").then(Commands.argument("points", IntegerArgument.integer(1, 100))
-                    .executes(ctx -> allocate(ctx.getSource(), "intelligence", IntegerArgument.getInteger(ctx, "points")))))
-                .then(Commands.literal("vitality").then(Commands.argument("points", IntegerArgument.integer(1, 100))
-                    .executes(ctx -> allocate(ctx.getSource(), "vitality", IntegerArgument.getInteger(ctx, "points"))))))
+            .then(Commands.literal("equipment").executes(ctx -> equipment(ctx.getSource())))
+            .then(Commands.literal("equip")
+                .then(Commands.literal("relic").executes(ctx -> equipAccessory(ctx.getSource(), "relic")))
+                .then(Commands.literal("talisman").executes(ctx -> equipAccessory(ctx.getSource(), "talisman")))
+                .then(Commands.literal("ring").executes(ctx -> equipAccessory(ctx.getSource(), "ring"))))
+            .then(Commands.literal("unequip")
+                .then(Commands.literal("relic").executes(ctx -> unequipAccessory(ctx.getSource(), "relic")))
+                .then(Commands.literal("talisman").executes(ctx -> unequipAccessory(ctx.getSource(), "talisman")))
+                .then(Commands.literal("ring").executes(ctx -> unequipAccessory(ctx.getSource(), "ring"))))
+            .then(classCommand)
+            .then(allocateCommand)
             .then(Commands.literal("skill")
                 .executes(ctx -> skillInfo(ctx.getSource()))
                 .then(Commands.literal("use").executes(ctx -> useSkill(ctx.getSource()))))
-            .then(Commands.literal("quest")
-                .executes(ctx -> quest(ctx.getSource()))
-                .then(Commands.literal("claim").executes(ctx -> claimQuest(ctx.getSource()))))
+            .then(questCommand)
             .then(Commands.literal("balance").executes(ctx -> balance(ctx.getSource())))
-            .then(Commands.literal("pay")
-                .then(Commands.argument("target", EntityArgument.player())
-                    .then(Commands.argument("amount", IntegerArgument.integer(1, Integer.MAX_VALUE))
-                        .executes(ctx -> pay(ctx.getSource(),
-                            EntityArgument.getPlayer(ctx, "target"),
-                            IntegerArgument.getInteger(ctx, "amount"))))))
-            .then(Commands.literal("admin")
-                .requires(Commands.hasPermission(new PermissionCheck.Require(
-                    new Permission.HasCommandLevel(PermissionLevel.byId(2)))))
-                .then(Commands.literal("xp")
-                    .then(Commands.argument("target", EntityArgument.player())
-                        .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
-                            .executes(ctx -> adminXp(ctx.getSource(),
-                                EntityArgument.getPlayer(ctx, "target"),
-                                IntegerArgument.getInteger(ctx, "amount"))))))
-                .then(Commands.literal("gold")
-                    .then(Commands.argument("target", EntityArgument.player())
-                        .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
-                            .executes(ctx -> adminGold(ctx.getSource(),
-                                EntityArgument.getPlayer(ctx, "target"),
-                                IntegerArgument.getInteger(ctx, "amount")))))))
+            .then(payCommand)
+            .then(adminCommand)
         );
     }
 
+    private static int equipment(CommandSourceStack source) {
+        RpgPlayerData data = playerData(source);
+        if (data == null) return 0;
+        RpgEquipment.StatBonus bonus = RpgEquipment.getBonuses(data);
+        tell(source, "§6§l飾品裝備");
+        tell(source, "§f遺物欄：§e" + RpgEquipment.displayName(data.equippedRelic));
+        tell(source, "§f護符欄：§e" + RpgEquipment.displayName(data.equippedTalisman));
+        tell(source, "§f戒指欄：§e" + RpgEquipment.displayName(data.equippedRing));
+        tell(source, "§7總加成：力量 +" + bonus.strength() + "、敏捷 +" + bonus.agility()
+                + "、智力 +" + bonus.intelligence() + "、體力 +" + bonus.vitality());
+        tell(source, "§7手持對應飾品使用 /rpg equip relic|talisman|ring 裝備。");
+        return 1;
+    }
+
+    private static int equipAccessory(CommandSourceStack source, String slot) {
+        RpgPlayerData data = playerData(source);
+        if (data == null) return 0;
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            ItemStack held = player.getMainHandItem();
+            RpgEquipment.Definition definition = RpgEquipment.identify(held);
+            if (definition == null) {
+                tell(source, "§c請先把 BolsRPG 飾品拿在主手。");
+                return 0;
+            }
+            if (!definition.slot().equals(slot)) {
+                tell(source, "§c這件飾品不適用於此裝備欄。");
+                return 0;
+            }
+
+            String previous = RpgEquipment.getEquippedId(data, slot);
+            if (definition.id().equals(previous)) {
+                tell(source, "§e這件飾品已經裝備。");
+                return 0;
+            }
+            if (!previous.isEmpty()) {
+                giveAccessoryBack(player, previous);
+            }
+
+            RpgEquipment.setEquippedId(data, slot, definition.id());
+            held.shrink(1);
+            PlayerDataStore.save();
+            tell(source, "§a已裝備 §e" + definition.displayName() + "§a。使用 /rpg stats 查看加成。");
+            return 1;
+        } catch (Exception e) {
+            tell(source, "§c此指令只能由玩家使用。");
+            return 0;
+        }
+    }
+
+    private static int unequipAccessory(CommandSourceStack source, String slot) {
+        RpgPlayerData data = playerData(source);
+        if (data == null) return 0;
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            String equippedId = RpgEquipment.getEquippedId(data, slot);
+            if (equippedId.isEmpty()) {
+                tell(source, "§e這個裝備欄目前是空的。");
+                return 0;
+            }
+            RpgEquipment.setEquippedId(data, slot, "");
+            giveAccessoryBack(player, equippedId);
+            PlayerDataStore.save();
+            tell(source, "§a已卸下飾品。");
+            return 1;
+        } catch (Exception e) {
+            tell(source, "§c此指令只能由玩家使用。");
+            return 0;
+        }
+    }
+
+    private static void giveAccessoryBack(ServerPlayer player, String id) {
+        ItemStack stack = RpgEquipment.createStack(id);
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+    }
+
+    private static int adminGiveEquipment(CommandSourceStack source, ServerPlayer target, String id) {
+        RpgEquipment.Definition definition = RpgEquipment.get(id);
+        if (definition == null) {
+            tell(source, "§c未知的飾品。");
+            return 0;
+        }
+        ItemStack stack = RpgEquipment.createStack(id);
+        if (!target.getInventory().add(stack)) {
+            target.drop(stack, false);
+        }
+        RpgPlayerData data = PlayerDataStore.get(target.getUUID());
+        data.playerName = target.getName().getString();
+        PlayerDataStore.save();
+        tell(source, "§a已給予 " + target.getName().getString() + " §e" + definition.displayName() + "§a。");
+        target.sendSystemMessage(Component.literal("§a你收到 BolsRPG 飾品：§e" + definition.displayName()));
+        return 1;
+    }
+
     private static int help(CommandSourceStack source) {
-        tell(source, "§6Bols RPG §7指令：/rpg profile、stats、class、allocate、skill、quest、balance、pay");
+        tell(source, "§6Bols RPG §7指令：/rpg profile、stats、equipment、equip、unequip、class、allocate、skill、quest、balance、pay");
         tell(source, "§7職業：/rpg class warrior|mage|archer|assassin。屬性：/rpg allocate strength|agility|intelligence|vitality <點數>");
-        tell(source, "§7管理員：/rpg admin xp|gold <玩家> <數量>。");
+        tell(source, "§7管理員：/rpg admin xp|gold <玩家> <數量>；/rpg admin item <玩家> relic|talisman|ring。");
         return 1;
     }
 
@@ -85,9 +210,11 @@ public final class RpgCommands {
     private static int stats(CommandSourceStack source) {
         RpgPlayerData d = playerData(source);
         if (d == null) return 0;
-        tell(source, "§6角色屬性");
-        tell(source, "§f力量：§e" + d.strength + " §f敏捷：§e" + d.agility);
-        tell(source, "§f智力：§e" + d.intelligence + " §f體力：§e" + d.vitality);
+        RpgEquipment.StatBonus bonus = RpgEquipment.getBonuses(d);
+        tell(source, "§6角色屬性（含飾品加成）");
+        tell(source, "§f力量：§e" + d.strength + " §7(+" + bonus.strength() + ") §f敏捷：§e" + d.agility + " §7(+" + bonus.agility() + ")");
+        tell(source, "§f智力：§e" + d.intelligence + " §7(+" + bonus.intelligence() + ") §f體力：§e" + d.vitality + " §7(+" + bonus.vitality() + ")");
+        tell(source, "§7括號內是已裝備飾品提供的加成。"
         return 1;
     }
 
