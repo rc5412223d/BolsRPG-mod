@@ -8,6 +8,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.Map;
 
@@ -18,6 +24,9 @@ import java.util.Map;
  */
 public final class RpgEquipment {
     private static final String DATA_ID = "bolsrpg_item";
+    private static final Identifier STRENGTH_MODIFIER = Identifier.parse("bolsrpg:rpg_strength");
+    private static final Identifier AGILITY_MODIFIER = Identifier.parse("bolsrpg:rpg_agility");
+    private static final Identifier VITALITY_MODIFIER = Identifier.parse("bolsrpg:rpg_vitality");
     private static final Map<String, Definition> DEFINITIONS = Map.of(
             "relic", new Definition(
                     "relic", "relic", "古代遺物", Items.AMETHYST_SHARD,
@@ -94,6 +103,42 @@ public final class RpgEquipment {
             vitality += definition.vitality();
         }
         return new StatBonus(strength, agility, intelligence, vitality);
+    }
+
+    /**
+     * Applies the RPG stats and equipped accessory bonuses as transient vanilla
+     * attributes. The stable modifier identifiers prevent duplicate stacking.
+     */
+    public static void applyPlayerAttributes(ServerPlayer player) {
+        RpgPlayerData data = PlayerDataStore.get(player.getUUID());
+        StatBonus bonus = getBonuses(data);
+
+        int effectiveStrength = Math.max(1, data.strength + bonus.strength());
+        int effectiveAgility = Math.max(1, data.agility + bonus.agility());
+        int effectiveVitality = Math.max(1, data.vitality + bonus.vitality());
+
+        applyModifier(player, Attributes.ATTACK_DAMAGE, STRENGTH_MODIFIER,
+                Math.min(20.0, (effectiveStrength - 1) * 0.2));
+        applyModifier(player, Attributes.MOVEMENT_SPEED, AGILITY_MODIFIER,
+                Math.min(0.15, (effectiveAgility - 1) * 0.001));
+        applyModifier(player, Attributes.MAX_HEALTH, VITALITY_MODIFIER,
+                Math.min(40.0, (effectiveVitality - 1) * 0.5));
+
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    private static void applyModifier(ServerPlayer player, Holder<Attribute> attribute,
+                                      Identifier id, double amount) {
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null) return;
+        if (amount <= 0.0) {
+            instance.removeModifier(id);
+            return;
+        }
+        instance.addOrUpdateTransientModifier(
+                new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
     }
 
     public static String displayName(String id) {
