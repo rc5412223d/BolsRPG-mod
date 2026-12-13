@@ -57,7 +57,7 @@ public final class RpgEquipment {
         if (customData == null || customData.isEmpty()) return null;
         CompoundTag tag = customData.copyTag();
         if (!tag.contains(DATA_ID)) return null;
-        return get(tag.getString(DATA_ID));
+        return get(tag.getString(DATA_ID).orElse(""));
     }
 
     public static String getEquippedId(RpgPlayerData data, String slot) {
