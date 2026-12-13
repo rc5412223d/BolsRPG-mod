@@ -17,7 +17,7 @@ final class RpgPlayerDataTest {
         assertEquals(2, data.level);
         assertEquals(0L, data.experience);
         assertEquals(5, data.unspentPoints);
-        assertEquals(500L, data.experienceToNextLevel());
+        assertEquals(400L, data.experienceToNextLevel());
         assertEquals(100L, data.lifetimeExperience);
     }
 
