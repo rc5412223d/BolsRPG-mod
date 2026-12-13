@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "bolsrpg",
+  "version": "${version}",
+  "name": "Bols RPG",
+  "description": "繁體中文 Minecraft Fabric RPG 伺服器模組",
+  "authors": ["Bols RPG Team"],
+  "environment": "*",
+  "entrypoints": { "main": ["tw.bols.rpg.BolsRpg"] },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
