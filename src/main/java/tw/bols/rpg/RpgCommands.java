@@ -1,16 +1,15 @@
 package tw.bols.rpg;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-
-import java.util.Locale;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
 
 public final class RpgCommands {
     private RpgCommands() {}
@@ -21,22 +20,19 @@ public final class RpgCommands {
             .then(Commands.literal("profile").executes(ctx -> profile(ctx.getSource())))
             .then(Commands.literal("stats").executes(ctx -> stats(ctx.getSource())))
             .then(Commands.literal("class")
-                .then(Commands.argument("name", StringArgumentType.word())
-                    .suggests((ctx, builder) -> {
-                        builder.suggest("warrior");
-                        builder.suggest("mage");
-                        builder.suggest("archer");
-                        builder.suggest("assassin");
-                        return builder.buildFuture();
-                    })
-                    .executes(ctx -> chooseClass(ctx.getSource(),
-                        StringArgumentType.getString(ctx, "name")))))
+                .then(Commands.literal("warrior").executes(ctx -> chooseClass(ctx.getSource(), "warrior")))
+                .then(Commands.literal("mage").executes(ctx -> chooseClass(ctx.getSource(), "mage")))
+                .then(Commands.literal("archer").executes(ctx -> chooseClass(ctx.getSource(), "archer")))
+                .then(Commands.literal("assassin").executes(ctx -> chooseClass(ctx.getSource(), "assassin"))))
             .then(Commands.literal("allocate")
-                .then(Commands.argument("attribute", StringArgumentType.word())
-                    .then(Commands.argument("points", IntegerArgumentType.integer(1, 100))
-                        .executes(ctx -> allocate(ctx.getSource(),
-                            StringArgumentType.getString(ctx, "attribute"),
-                            IntegerArgumentType.getInteger(ctx, "points"))))))
+                .then(Commands.literal("strength").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                    .executes(ctx -> allocate(ctx.getSource(), "strength", IntegerArgument.getInteger(ctx, "points")))))
+                .then(Commands.literal("agility").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                    .executes(ctx -> allocate(ctx.getSource(), "agility", IntegerArgument.getInteger(ctx, "points")))))
+                .then(Commands.literal("intelligence").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                    .executes(ctx -> allocate(ctx.getSource(), "intelligence", IntegerArgument.getInteger(ctx, "points")))))
+                .then(Commands.literal("vitality").then(Commands.argument("points", IntegerArgument.integer(1, 100))
+                    .executes(ctx -> allocate(ctx.getSource(), "vitality", IntegerArgument.getInteger(ctx, "points"))))))
             .then(Commands.literal("skill")
                 .executes(ctx -> skillInfo(ctx.getSource()))
                 .then(Commands.literal("use").executes(ctx -> useSkill(ctx.getSource()))))
@@ -46,29 +42,32 @@ public final class RpgCommands {
             .then(Commands.literal("balance").executes(ctx -> balance(ctx.getSource())))
             .then(Commands.literal("pay")
                 .then(Commands.argument("target", EntityArgument.player())
-                    .then(Commands.argument("amount", LongArgumentType.longArg(1))
+                    .then(Commands.argument("amount", IntegerArgument.integer(1, Integer.MAX_VALUE))
                         .executes(ctx -> pay(ctx.getSource(),
                             EntityArgument.getPlayer(ctx, "target"),
-                            LongArgumentType.getLong(ctx, "amount"))))))
-            .then(Commands.literal("admin").requires(source -> source.hasPermission(2))
+                            IntegerArgument.getInteger(ctx, "amount"))))))
+            .then(Commands.literal("admin")
+                .requires(Commands.hasPermission(new PermissionCheck.Require(
+                    new Permission.HasCommandLevel(PermissionLevel.byId(2)))))
                 .then(Commands.literal("xp")
                     .then(Commands.argument("target", EntityArgument.player())
-                        .then(Commands.argument("amount", LongArgumentType.longArg(1, 1_000_000_000L))
+                        .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
                             .executes(ctx -> adminXp(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "target"),
-                                LongArgumentType.getLong(ctx, "amount"))))))
+                                IntegerArgument.getInteger(ctx, "amount"))))))
                 .then(Commands.literal("gold")
                     .then(Commands.argument("target", EntityArgument.player())
-                        .then(Commands.argument("amount", LongArgumentType.longArg(1, 1_000_000_000L))
+                        .then(Commands.argument("amount", IntegerArgument.integer(1, 1_000_000_000))
                             .executes(ctx -> adminGold(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "target"),
-                                LongArgumentType.getLong(ctx, "amount")))))))
+                                IntegerArgument.getInteger(ctx, "amount")))))))
         );
     }
 
     private static int help(CommandSourceStack source) {
         tell(source, "§6Bols RPG §7指令：/rpg profile、stats、class、allocate、skill、quest、balance、pay");
-        tell(source, "§7職業：warrior、mage、archer、assassin。管理員：/rpg admin xp|gold。");
+        tell(source, "§7職業：/rpg class warrior|mage|archer|assassin。屬性：/rpg allocate strength|agility|intelligence|vitality <點數>");
+        tell(source, "§7管理員：/rpg admin xp|gold <玩家> <數量>。");
         return 1;
     }
 
@@ -91,14 +90,9 @@ public final class RpgCommands {
         return 1;
     }
 
-    private static int chooseClass(CommandSourceStack source, String name) {
+    private static int chooseClass(CommandSourceStack source, String selected) {
         RpgPlayerData d = playerData(source);
         if (d == null) return 0;
-        String selected = name.toLowerCase(Locale.ROOT);
-        if (!selected.matches("warrior|mage|archer|assassin")) {
-            tell(source, "§c未知職業。可選：warrior、mage、archer、assassin。");
-            return 0;
-        }
         if (!d.playerClass.equals("none")) {
             tell(source, "§c你已選擇職業；轉職功能將於後續版本加入。");
             return 0;
@@ -116,15 +110,12 @@ public final class RpgCommands {
             tell(source, "§c可用屬性點不足。");
             return 0;
         }
-        switch (attribute.toLowerCase(Locale.ROOT)) {
+        switch (attribute) {
             case "strength" -> d.strength += points;
             case "agility" -> d.agility += points;
             case "intelligence" -> d.intelligence += points;
             case "vitality" -> d.vitality += points;
-            default -> {
-                tell(source, "§c屬性請使用 strength、agility、intelligence、vitality。");
-                return 0;
-            }
+            default -> { tell(source, "§c未知屬性。"); return 0; }
         }
         d.unspentPoints -= points;
         PlayerDataStore.save();
@@ -136,11 +127,11 @@ public final class RpgCommands {
         RpgPlayerData d = playerData(source);
         if (d == null) return 0;
         if (d.playerClass.equals("none")) {
-            tell(source, "§c請先選擇職業：/rpg class <warrior|mage|archer|assassin>");
+            tell(source, "§c請先選擇職業。");
             return 0;
         }
         tell(source, "§6職業技能 §f" + d.classDisplayName());
-        tell(source, "§7目前為技能系統開發骨架；技能效果、升級與冷卻 UI 尚未完成。");
+        tell(source, "§7技能效果、升級與冷卻 UI 正在下一階段開發。");
         return 1;
     }
 
@@ -151,7 +142,7 @@ public final class RpgCommands {
             tell(source, "§c請先選擇職業。");
             return 0;
         }
-        tell(source, "§e技能施放功能正在開發中，這個版本不會假裝已套用技能效果。");
+        tell(source, "§e技能施放尚未實作；此版本不會顯示虛假的施放成功訊息。");
         return 0;
     }
 
@@ -188,7 +179,7 @@ public final class RpgCommands {
         return 1;
     }
 
-    private static int pay(CommandSourceStack source, ServerPlayer target, long amount) {
+    private static int pay(CommandSourceStack source, ServerPlayer target, int amount) {
         RpgPlayerData from = playerData(source);
         if (from == null) return 0;
         if (target.getUUID().equals(from.uuid)) {
@@ -212,7 +203,7 @@ public final class RpgCommands {
         return 1;
     }
 
-    private static int adminXp(CommandSourceStack source, ServerPlayer target, long amount) {
+    private static int adminXp(CommandSourceStack source, ServerPlayer target, int amount) {
         RpgPlayerData d = PlayerDataStore.get(target.getUUID());
         d.playerName = target.getName().getString();
         d.addExperience(amount);
@@ -221,7 +212,7 @@ public final class RpgCommands {
         return 1;
     }
 
-    private static int adminGold(CommandSourceStack source, ServerPlayer target, long amount) {
+    private static int adminGold(CommandSourceStack source, ServerPlayer target, int amount) {
         RpgPlayerData d = PlayerDataStore.get(target.getUUID());
         d.playerName = target.getName().getString();
         if (Long.MAX_VALUE - d.gold < amount) {
